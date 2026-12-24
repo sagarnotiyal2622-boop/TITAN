@@ -1,0 +1,46 @@
+name: Windows release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'sagarnotiyal2622-boop/TITAN' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f52cb71d2ceb8693b155f720530734e792d7f116
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify voice components and package both executables
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          function Get-VerifiedFile($url,$out,$hash) {
+            curl.exe -fsSL --retry 4 --retry-delay 4 $url -o $out
+            if ($LASTEXITCODE -or (Get-FileHash $out).Hash -ne $hash) { throw "Invalid download $out" }
+          }
+          Get-VerifiedFile 'https://github.com/sagarnotiyal2622-boop/TITAN/releases/download/v1.0.1/VoiceRuntime.zip' 'voice.zip' 'F253AE7D348E9D1BEDCB0AC8389CB8EA8DE57BB745FCB29449B1829F07144A54'
+          Expand-Archive voice.zip -DestinationPath models
+          New-Item models/asr -ItemType Directory -Force | Out-Null
+          Get-VerifiedFile 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin' 'models/asr/ggml-small-q5_1.bin' 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb'
+          if (!(Test-Path 'models/bin/whisper/Release/whisper-server.exe')) {throw 'Voice runtime not found'}
+          ./scripts/package.ps1
+          if ($LASTEXITCODE) {throw 'Package failed'}
+          foreach ($binary in Get-ChildItem dist/stage/app -Recurse -Filter 'Titan*.dll') {
+            $s=[Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($binary.FullName)).Replace([string][char]0,'')
+            if ($s -match '(?i)[A-Z]:[\\/]+Users[\\/]|github_pat_|ghp_[A-Za-z0-9]{20,}|AIza[\w-]{32}|AQ\.[\w-]{30,}') {throw 'Unexpected data in release'}
+          }
+          Get-Content dist/release/SHA256.txt
+      - name: Publish Windows downloads
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v1.0.1 dist/release/TITAN.exe dist/release/TITAN-Setup.exe dist/release/SHA256.txt --clobber
+          if ($LASTEXITCODE) {throw 'Publication failed'}
+
