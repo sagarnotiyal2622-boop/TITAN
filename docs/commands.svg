@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 122" width="960" height="122">
+<rect width="960" height="122" rx="14" fill="#111f2c"/>
+<path d="M308 24V98M640 24V98" stroke="#36505d"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<g fill="#71eac9" font-size="14" letter-spacing="2"><text x="34" y="43">01  /  WAKE</text><text x="343" y="43">02  /  ASK</text><text x="675" y="43">03  /  TYPE</text></g>
+<g fill="#f3f8fa" font-size="23" font-weight="600"><text x="34" y="84">“Hey Titan”</text><text x="343" y="84">“YouTube kholo”</text><text x="675" y="84">Ctrl + Alt + Space</text></g></g></svg>

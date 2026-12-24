@@ -2,13 +2,17 @@
 
 Maintained by [@sagarnotiyal2622-boop](https://github.com/sagarnotiyal2622-boop)
 
-[Windows downloads](https://github.com/sagarnotiyal2622-boop/TITAN/releases/latest) · [हिंदी कमांड गाइड](docs/TITAN-HI.md)
+[![Download TITAN for Windows](docs/download.svg)](https://github.com/sagarnotiyal2622-boop/TITAN/releases/download/v1.0.1/TITAN.exe)
+
+[Release notes and SHA-256](https://github.com/sagarnotiyal2622-boop/TITAN/releases/latest) · [Source ZIP](https://github.com/sagarnotiyal2622-boop/TITAN/archive/refs/heads/main.zip) · [हिंदी कमांड गाइड](docs/TITAN-HI.md)
 
 A transparent Windows assistant for voice and keyboard. TITAN helps plan your day, remember details, open files and apps, explain a subject with visual cards and operate controls in other windows with your permission.
 
 ## Start
 
-Open **dist\release\TITAN.exe** for the self-contained app, or **Start TITAN.cmd** in a built checkout. The executable unpacks once under **%LOCALAPPDATA%\Titan\runtime** and uses the same profile as the checkout. To install a standalone copy, run **dist\release\TITAN-Setup.exe**. Both use the same local profile. The installer targets 64-bit Windows 10 version 2004 or newer and Windows 11.
+<img src="docs/commands.svg" width="100%" alt="Say Hey Titan, try YouTube kholo, or press Ctrl+Alt+Space to type.">
+
+Download **TITAN.exe** above and open it on Windows 10 (version 2004 or later) or Windows 11, x64. The portable app unpacks into **%LOCALAPPDATA%\Titan\runtime** on first launch. No .NET installation is needed for this download. The source ZIP is for developers.
 
 On first launch, **TITAN Settings → AI** opens. Under **Google Gemini**, paste your [Gemini API key](https://aistudio.google.com/apikey) into **Key** and press **Enter**. To reopen this page, type “settings”. Built-in commands and the mode switch work without a key.
 

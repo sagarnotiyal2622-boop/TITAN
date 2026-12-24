@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="48" viewBox="0 0 300 48">
+<rect width="300" height="48" rx="9" fill="#5ce7c2"/>
+<path d="M25 13v15m-6-6 6 6 6-6m-14 7v5h16v-5" fill="none" stroke="#08212b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="49" y="30" font-family="Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#08212b">Download TITAN for Windows</text>
+</svg>
