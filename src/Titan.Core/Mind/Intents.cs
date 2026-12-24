@@ -86,6 +86,7 @@ public static class Router
     static readonly (string Name, Regex Rx)[] Rules = Daily.First.Concat(new (string, string)[]
     {
         ("settings.page", @"^(?:open |show |मेरी )?(?<page>history|chat history|api|api keys|accounts|add account|हिस्ट्री|इतिहास|एपीआई|अकाउंट)(?: खोलो| दिखाओ| kholo)?[.!?।]*$"),
+        ("message.prepare", @"^send (?:a )?message to (?<person>[^,:]{1,42}?) on whatsapp(?:[:, ]+(?:saying )?(?<body>.+))?$"),
         ("browser.open", @"^(?:(?:connect|open) (?<shop>amazon|swiggy|whatsapp)|(?<shop>अमेज़न|अमेजन|स्विगी|व्हाट्सएप|व्हाट्सऐप|वॉट्सऐप|amazon|swiggy|whatsapp) (?:खोलो|कनेक्ट करो|open karo))[.!।]*$"),
         ("shop.pick", @"^(?:कार्ट में |add )(?<which>पहला|दूसरा|तीसरा|first|second|third|[123])(?: जोड़ो| डालो| to cart)[.!।]*$"),
         ("order.review", @"^(?:(?<shop>अमेज़न|अमेजन|स्विगी|amazon|swiggy) )?(?:ऑर्डर (?:जाँचो|जांचो|चेक करो|कन्फर्म करो|करो)|review order|checkout)[.!।]*$"),

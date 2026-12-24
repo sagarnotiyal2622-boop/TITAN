@@ -14,6 +14,7 @@ sealed partial class Window_
 {
     async Task Chats()
     {
+        Put(Do("Clear conversations",async ()=>{if(MessageBox.Show(this,"Clear all chat and voice turns? Memories and action logs are separate.","History",MessageBoxButton.YesNo)==MessageBoxResult.Yes){await Call("turns.clear");await Go("History");}}));
         var chats = await Call("conversation.history");
         var list = new StackPanel();
         var search = new TextBox { FontSize = 17, Padding = new(10, 7, 10, 7), Background = Ground, Foreground = Ice, CaretBrush = Ice };

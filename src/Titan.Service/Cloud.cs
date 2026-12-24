@@ -43,7 +43,7 @@ public sealed class CloudMind(Settings settings, Secrets secrets, Usage usage) :
     long Today => Provider.All.Sum(p => usage.Requests(p.Id));
     bool _busy;
     public bool Busy => _busy && DateTime.UtcNow < _rest;
-    public bool Available => settings.Flag("mind.cloud") && Ready(Chosen) && DateTime.UtcNow > _rest && Today < settings.Number("cloud.day", settings.Number("gemini.day", 200));
+    public bool Available => !settings.Flag("offline.strict") && settings.Flag("mind.cloud") && Ready(Chosen) && DateTime.UtcNow > _rest && Today < settings.Number("cloud.day", settings.Number("gemini.day", 200));
 
     HttpRequestMessage Ask(Provider p, HttpMethod m, string path)
     {
@@ -56,8 +56,15 @@ public sealed class CloudMind(Settings settings, Secrets secrets, Usage usage) :
     public Task<JsonElement> Chat(JsonArray messages, JsonArray? tools, bool deep, int maxTokens, JsonNode? schema, CancellationToken c) => Chat(Chosen, messages, tools, deep, maxTokens, schema, false, c);
     public Task<JsonElement> Must(JsonArray messages, JsonArray tools, bool deep, int maxTokens, CancellationToken c) => Chat(Chosen, messages, tools, deep, maxTokens, null, true, c);
 
+    internal Task<JsonElement> Route(Provider p, JsonArray messages, CancellationToken c)
+    {
+        if(!Available || !Ready(p) || Private || p!=Chosen && !settings.Flag("route."+p.Id))throw new InvalidOperationException("Provider disabled.");
+        return Chat(p,messages,null,false,700,null,false,c);
+    }
+
     async Task<JsonElement> Chat(Provider p, JsonArray messages, JsonArray? tools, bool deep, int maxTokens, JsonNode? schema, bool must, CancellationToken c)
     {
+        if(settings.Flag("offline.strict"))throw new InvalidOperationException("Offline mode.");
         var model = Model(p); if (model.Length == 0) throw new InvalidOperationException($"No model is chosen for {p.Name}. Open settings, AI.");
         var retriedBusy = false;
         // Services differ in which options they accept. What one refuses is left out from then on, for that model.

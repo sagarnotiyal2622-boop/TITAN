@@ -66,6 +66,10 @@ public sealed class Kernel : IDisposable
     public DateTimeOffset ActedAt { get; set; }
     readonly Dictionary<string, Func<JsonElement, Task<object?>>> _calls = [];
 
+    public static bool StopNow(string text)=>System.Text.RegularExpressions.Regex.IsMatch(text.Trim(),@"^(?:(?:hey )?(?:titan|टाइटन)[, ]+)?(?:stop now|emergency stop|अभी रुको|तुरंत रोको)[.!।]*$",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    public volatile bool Low;
+    public volatile string ProfileName="Standard";
+    public RoutineClock Agenda {get;}
     public Kernel(string data, IClock? clock = null, Func<Kernel, IEnumerable<IMind>>? minds = null)
     {
         Clock = clock ?? new SystemClock(); Started = Clock.Now; Paths.Data = data; Directory.CreateDirectory(data);
@@ -73,7 +77,7 @@ public sealed class Kernel : IDisposable
         Briefer = new(Settings, Db, Clock); Attention = new(Db, Settings, Clock); Keeper = new(Settings, Attention, Clock); Predictor = new(Memory); Secrets = new(Path.Combine(data, "secrets")); Usage = new(Db, Settings, Clock);
         if (Settings.Get("models.folder") is { Length: > 0 } models && Directory.Exists(models)) Paths.Models = models; Cloud = new(Settings, Secrets, Usage); Local = new(Settings); Local.Loading += () => { if (Clock.Now < TalkingUntil) Core("step", "Loading the local model"); }; Cortex = new(minds?.Invoke(this) ?? [Local, Cloud], Settings, Usage);
         Pipe = new(Handle); Pipe.Failed += (w, e) => Log.Error("pipe " + w, e); Events.Failed += (w, e) => Log.Error("event " + w, e);
-        Hands = new(new PipePointer(Pipe)); Assistant = new(this); Explainer = new(this); Chats = new(this); Workflows = new(this); Reminders = new(this); MoreTools.AddRange(Chats.Tools());
+        Agenda=new(this); Hands = new(new PipePointer(Pipe)); Assistant = new(this); Explainer = new(this); Chats = new(this); Workflows = new(this); Reminders = new(this); MoreTools.AddRange(Chats.Tools());
     }
 
     sealed class PipePointer(PipeServer pipe) : IPointer

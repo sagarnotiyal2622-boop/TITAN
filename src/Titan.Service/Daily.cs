@@ -20,6 +20,7 @@ public sealed partial class Assistant
 
     static readonly Dictionary<string, string> Sites = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["capcut"]="https://www.capcut.com/editor",["canva"]="https://www.canva.com/",["photoshop"]="https://photoshop.adobe.com/",["figma"]="https://www.figma.com/",["notion"]="https://www.notion.so/",["telegram"]="https://web.telegram.org/",
         ["youtube"] = "https://www.youtube.com", ["youtube studio"] = "https://studio.youtube.com", ["yt studio"] = "https://studio.youtube.com", ["gmail"] = "https://mail.google.com", ["mail"] = "https://mail.google.com", ["google"] = "https://www.google.com", ["google drive"] = "https://drive.google.com", ["drive"] = "https://drive.google.com",
         ["google calendar"] = "https://calendar.google.com", ["google docs"] = "https://docs.google.com", ["google sheets"] = "https://sheets.google.com", ["google maps"] = "https://maps.google.com", ["maps"] = "https://maps.google.com", ["github"] = "https://github.com", ["chatgpt"] = "https://chatgpt.com", ["claude"] = "https://claude.ai", ["gemini"] = "https://gemini.google.com",
         ["whatsapp"] = "https://web.whatsapp.com", ["whatsapp web"] = "https://web.whatsapp.com", ["instagram"] = "https://www.instagram.com", ["twitter"] = "https://x.com", ["x"] = "https://x.com", ["facebook"] = "https://www.facebook.com", ["linkedin"] = "https://www.linkedin.com", ["reddit"] = "https://www.reddit.com", ["netflix"] = "https://www.netflix.com", ["spotify"] = "https://open.spotify.com",
@@ -58,10 +59,11 @@ public sealed partial class Assistant
                 var next = i["next"] != null; return await Act("media.pause", new { next }, next ? "Next track" : "Previous track", text, x => HandsService.Skip(next, x), g, undo: () => HandsService.Skip(!next), c: c);
             }
             case "browser.open": case "shop.search": case "shop.pick": case "message.prepare": case "order.review":
-                return await WebJob(i,g,c);
+                return await WebJob(i,g,c,text.Contains("connect",StringComparison.OrdinalIgnoreCase)||text.Contains("कनेक्ट"));
             case "pointer.find":
                 var target = (await k.Hands.Find(i["label"]!, c:c)).Best;
                 if(target == null) return new("एक स्पष्ट लक्ष्य नहीं मिला।",Ok:false);
+                k.Pipe.Broadcast("pointer.mark",new {kind="box",x=target.X,y=target.Y,w=target.W,h=target.H,label=i["label"]});
                 k.Pipe.Broadcast("pointer.move", new { x=target.Cx,y=target.Cy,ms=380 });
                 return new("यहाँ देखिए।",Lang:g);
             case "video.copy":

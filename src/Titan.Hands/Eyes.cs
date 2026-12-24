@@ -117,6 +117,15 @@ public static class Ocr
         finally { DeleteObject(bmp); DeleteDC(dc); _ = ReleaseDC(0, sc); }
     }
 
+    public static async Task<byte[]?> ActiveJpeg(nint window)
+    {
+        if(!Win.GetWindowRect(window,out var b)||b.W<8||b.H<8||b.W>5000||b.H>4000)return null;
+        var pixels=await Task.Run(()=>Own(window,b.W,b.H));if(pixels==null)return null;
+        using var bmp=SoftwareBitmap.CreateCopyFromBuffer(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(pixels),BitmapPixelFormat.Bgra8,b.W,b.H,BitmapAlphaMode.Ignore);
+        using var stream=new MemoryStream();
+        var enc=await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId,stream.AsRandomAccessStream());
+        enc.SetSoftwareBitmap(bmp);await enc.FlushAsync();return stream.ToArray();
+    }
     public static async Task<List<Word>> Read(nint window)
     {
         if (!Win.GetWindowRect(window, out var b) || b.W < 8 || b.H < 8 || b.W > OcrEngine.MaxImageDimension || b.H > OcrEngine.MaxImageDimension) return [];

@@ -17,7 +17,7 @@ static class Program
 {
     [STAThread] static void Main(string[] a)
     {
-        string[] pages = ["AI", "History", "API", "Voice", "Studio", "Connections", "Start", "Permissions", "Memory", "Usage", "Offline"];
+        string[] pages = ["System","Modes","Schedules","Coding","AI", "History", "API", "Voice", "Studio", "Connections", "Start", "Permissions", "Memory", "Usage", "Offline"];
         var target = a.FirstOrDefault() ?? "AI";
         string Name(string suffix) => @"Local\TitanSettings-" + Peer.Name + "-" + suffix;
         using var one = new Mutex(true, Name("window"), out var mine);
@@ -48,7 +48,7 @@ sealed partial class Window_ : Window
     public Window_(string first)
     {
         Title = "TITAN Settings"; Width = 1160; Height = 800; MinWidth = 860; MinHeight = 480; WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = Ground; FontFamily = Anek; UseLayoutRounding = true; TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        _pages = [("Start", Start), ("History", Chats), ("API", ApiKeys), ("Voice", Voice), ("Connections", Connections), ("Studio", Studio), ("AI", Ai), ("Offline", Offline), ("You", You), ("Permissions", Permissions), ("Memory", Memory_), ("Day", Day), ("Behaviour", Behaviour), ("Actions", History), ("Usage", Usage), ("About", About)];
+        _pages = [("Modes",Modes),("System",SystemHub),("Schedules",Routines),("Coding",Coding),("Start", Start), ("History", Chats), ("API", ApiKeys), ("Voice", Voice), ("Connections", Connections), ("Studio", Studio), ("AI", Ai), ("Offline", Offline), ("You", You), ("Permissions", Permissions), ("Memory", Memory_), ("Day", Day), ("Behaviour", Behaviour), ("Actions", History), ("Usage", Usage), ("About", About)];
         foreach (var (n, _) in _pages) { var b = Do(n, () => Go(n), Faint, 18); b.Margin = new(0, 0, 0, 7); _nav.Children.Add(b); }
         _scroll = new() { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false }; _scroll.Resources.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), Thin); _scroll.SizeChanged += (_, e) => _page.Width = Math.Min(860, Math.Max(400, e.NewSize.Width - 40));
         var g = new Grid { Margin = new(48, 36, 32, 22) }; g.ColumnDefinitions.Add(new() { Width = new(168) }); g.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) }); g.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) }); g.RowDefinitions.Add(new() { Height = GridLength.Auto });
@@ -119,6 +119,7 @@ sealed partial class Window_ : Window
 
     async Task Memory_()
     {
+        Put(Do("Export memory",async ()=>{var d=new Microsoft.Win32.SaveFileDialog{FileName="TITAN-memory.json"};if(d.ShowDialog(this)==true)System.IO.File.WriteAllText(d.FileName,(await Call("memory.export")).GetString());}));
         var found = new StackPanel(); async Task Find(string q)
         {
             var r = await Call("memory", new { query = q }); found.Children.Clear(); if (r.GetArrayLength() == 0) found.Children.Add(Text(q.Length == 0 ? "Nothing is remembered yet. Tell TITAN “remember that…”." : "Nothing matches.", 17, Mist).Gap(t: 24)); string last = "";
@@ -163,8 +164,11 @@ sealed partial class Window_ : Window
 
     async Task History()
     {
+        var search=new TextBox{Padding=new Thickness(8),FontSize=17};
+        Put(Head("Search actions"),search);
+        search.TextChanged+=(_,_)=>{foreach(var item in _page.Children.OfType<FrameworkElement>().Skip(3))if(item.Tag is string title)item.Visibility=title.Contains(search.Text,StringComparison.OrdinalIgnoreCase)?Visibility.Visible:Visibility.Collapsed;};
         var s = await Call("status"); Put(Text(s.Bool("historyIntact") == true ? "Every action is listed here, and the record hasn't been altered." : "This record has been altered outside TITAN.", 15, s.Bool("historyIntact") == true ? Mist : Amber)); var h = await Call("history", new { limit = 80 }); if (h.GetArrayLength() == 0) Put(Text("No actions yet.", 17, Mist).Gap(t: 24));
-        foreach (var e in h.EnumerateArray().GroupBy(e => e.Str("action")).Select(g => g.OrderByDescending(x => x.Num("seq")).First())) { var ph = e.Str("phase")!; Put(Row(e.Str("objective") is { Length: > 0 } o ? o : e.Str("capability")!, $"{When(e, "at")}, asked by {(e.Str("origin") switch { "owner" => "you", "model" => "the model", "system" => "TITAN", var x => x })}", Text(ph == "done-unverified" ? "Not confirmed" : char.ToUpper(ph[0]) + ph[1..], 16, ph is "verified" ? Good : ph is "denied" or "failed" or "stopped" ? Amber : Mist))); }
+        foreach (var e in h.EnumerateArray().GroupBy(e => e.Str("action")).Select(g => g.OrderByDescending(x => x.Num("seq")).First())) { var ph = e.Str("phase")!; Put(Row(e.Str("objective") is { Length: > 0 } o ? o : e.Str("capability")!, $"{When(e, "at")}, asked by {(e.Str("origin") switch { "owner" => "you", "model" => "the model", "system" => "TITAN", var x => x })}", Text(ph == "done-unverified" ? "Not confirmed" : char.ToUpper(ph[0]) + ph[1..], 16, ph is "verified" ? Good : ph is "denied" or "failed" or "stopped" ? Amber : Mist))); ((FrameworkElement)_page.Children[_page.Children.Count-1]).Tag=e.Str("objective")??e.Str("capability"); }
     }
 
     async Task Usage()

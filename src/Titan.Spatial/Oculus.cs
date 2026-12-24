@@ -12,7 +12,7 @@ public sealed class Oculus(Engine e)
 {
     static readonly (float A, float B)[] Parts = [(-20, 88), (100, 172), (184, 328)]; static readonly float[] DeepTurn = [38, -318, 41];
     public Spring X = new(0, 7.5f, .92f), Y = new(0, 7.5f, .92f), R = new(26, 8.5f, .9f); Spring _pupil = new(.36f, 13, .7f), _voice = new(0, 10, .9f), _ign = new(0, 9, 1), _work = new(0, 5, 1), _look = new(0, 5, .9f), _lookY = new(0, 5, .9f);
-    public State State { get; private set; } = State.Ambient; public bool Deep { get; private set; } public bool Built { get; private set; } public bool Still, Parked;   // Parked: nothing is happening, so the changed eye holds still too
+    public State State { get; private set; } = State.Ambient; public bool Deep { get; private set; } public bool Built { get; private set; } public bool Frost; public bool Still, Parked;   // Parked: nothing is happening, so the changed eye holds still too
     float _boot = -1, _deep = -1, _relax = -1, _turn, _run; public float Level; public bool Mine;   // Mine: the level is TITAN's voice rather than the owner's
     /// <summary>Set by whoever plays the sound; motion takes its time from what has been heard.</summary>
     public Func<double>? BootClock, DeepClock; public event Action<string>? Reached; readonly HashSet<string> _sent = [];
@@ -62,7 +62,7 @@ public sealed class Oculus(Engine e)
             float time = Still ? 0 : _turn * 6.25f;
             float charge = Still ? 0 : MathF.Max(flash, MathF.Sin(forge * MathF.PI));
             e.Quad(Fx.Storm, X.V-scale, Y.V-scale, scale*2, scale*2, Tone.Ice,
-                new(time, forge, charge, _voice.V * Level), new(scale, gx, gy, Still ? 0 : 1), z: -20*s);
+                new(time, forge, charge, _voice.V * Level), new(scale, gx, gy, Frost ? (Still ? -2 : -1) : Still ? 0 : 1), z: -20*s);
             return;
         }
         // Something for light to sit against when the desktop behind is white.

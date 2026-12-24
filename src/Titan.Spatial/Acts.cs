@@ -202,7 +202,8 @@ public sealed partial class App
                 }
                 if (_step.Length > 0) { _said = ""; _capAge = 0; _cap.To = 1; _capTill = 0; } else if (_said.Length == 0) _cap.To = 0; Home(); break;
             case "task": TaskNow(d.Str("title") ?? "", d.TryGetProperty("items", out var its) ? [.. its.EnumerateArray().Select(x => x.GetString() ?? "")] : [], (int)(d.Num("at") ?? 0), d.Str("state") ?? "working"); break;
-            case "sound": if (!_hidden && Map(d.Str("name")) is { } s) _s.Play(s); break;
+            case "performance": _lowPower=d.Bool("low")==true;_quietProfile=d.Bool("silent")==true; _eye.Still=_lowPower||_still;foreach(var panel in _panels)panel.Still=_eye.Still;break;
+            case "sound": if (!_quietProfile && !_hidden && Map(d.Str("name")) is { } s) _s.Play(s); break;
             case "volume": _s.Volume = (float)(d.Num("interface") ?? _s.Volume); _s.Muted = d.Bool("mute") ?? _s.Muted; break;
             case "mood":
             {
@@ -221,7 +222,7 @@ public sealed partial class App
                 _cap.To = 1; _capTill = (float)_now + 9; Home(); break;
             }
             case "hide": _hidden = d.Bool("on") == true; if (_hidden) { if (_typing) Ui(() => CloseLine(true)); CloseAll(); _s.Stop(); } break;
-            case "eye": _e.GoldTheme = d.Str("kind") == "gold"; break;
+            case "eye": _eye.Frost=d.Str("kind")=="frost"; _e.GoldTheme = d.Str("kind") == "gold"; break;
             case "titanMode": TitanMode(d.Bool("on") == true, d.Str("clip"), (float)(d.Num("gain") ?? .9)); break;
             case "pointer.scroll": _leaveAt = 0; _wheel = d.Bool("down") == true ? 1 : -1; _wheelAge = 0; break;
             case "pointer.move": if (_hud) Hud(false); _leaveAt = 0; _cursorFrom = _cursor ?? new(_eye.X.V, _eye.Y.V); _cursorTo = new((float)d.Num("x")!, (float)d.Num("y")!); _cursorT = 0; break;

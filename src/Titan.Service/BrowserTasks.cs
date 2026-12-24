@@ -58,9 +58,12 @@ public sealed partial class Assistant
     static bool CapWindow(string? path) => path!=null && Path.GetFileName(path).Equals("CapCut.exe",StringComparison.OrdinalIgnoreCase)
         && path.StartsWith(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CapCut","Apps")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
 
-    async Task<Reply> WebJob(Intent i,string lang,CancellationToken c)
+    async Task<Reply> WebJob(Intent i,string lang,CancellationToken c,bool connect)
     {
         if(_via is not ("typed" or "voice" or "cli"))return new("Please ask directly.",Ok:false);
+        if(i.Name=="browser.open" && !connect && i["shop"]?.ToLowerInvariant() is "whatsapp" or "व्हाट्सएप" or "व्हाट्सऐप" &&
+            (await Task.Run(Titan.Hands.HandsService.Apps,c)).Any(x=>x.Name.Equals("WhatsApp",StringComparison.OrdinalIgnoreCase)))
+            return await Act("app.launch",new {app="WhatsApp"},"Open WhatsApp","Open WhatsApp",t=>k.Hands.Open("WhatsApp",t),lang,c:c);
         var op=i.Name switch {"message.prepare"=>"message","order.review"=>"review","shop.search"=>"search","shop.pick"=>"pick",_=>"open"};
         var site=op=="message"?"whatsapp":i["shop"]?.ToLowerInvariant() switch {
             "swiggy" or "स्विगी"=>"swiggy","amazon" or "अमेजन" or "अमेज़न"=>"amazon",null=>lastShop,_=>"whatsapp"};

@@ -124,6 +124,7 @@ public sealed class Conversation : IVoice, IDisposable
                 try
                 {
                     var heard = await _asr.Read(s, active.Token);
+                    if(Kernel.StopNow(heard.Text)){k.Assistant.Interrupt();k.Guardian.EmergencyStop("spoken stop");Rest();return;}
                     if (_turn == active && _busy && Router.Read(heard.Text)?.Name is "stop" or "rest")
                     {
                         Hush();
@@ -163,7 +164,7 @@ public sealed class Conversation : IVoice, IDisposable
     }
     /// <summary>Loads the offline voice and prepares the phrases that have to come instantly.</summary>
     async Task Rehearse() { foreach (var (t, l) in new[] { ("One moment.", "en"), ("Yes?", "en"), ("एक क्षण।", "hi") }) await foreach (var _ in _local.Speak(t, l, default)) { } }
-    bool Cloud => k.Settings.Get("voice.provider", "gemini") == "gemini" && k.Secrets.Has("gemini");
+    bool Cloud => !k.Low && k.ProfileName!="Silent" && !k.Settings.Flag("offline.strict") && k.Settings.Get("voice.provider", "gemini") == "gemini" && k.Secrets.Has("gemini");
     void Rest() { _open = _named = _busy = false; _held = null; Pause(); _early?.Cts.Cancel(); _early = null; _turn.Cancel(); Set(Talk.Off); State = _wake ? Talk.Waiting : Talk.Off; if (!_wake) Mic_(false); k.Core("close"); }
     public void Release() { Hush(); _asr.Trim(TimeSpan.Zero); _local.Trim(TimeSpan.Zero); _hindi.Trim(TimeSpan.Zero); }
     public void Hush() { Pause(); _say.Cancel(); _out.Cut(); }
@@ -180,7 +181,7 @@ public sealed class Conversation : IVoice, IDisposable
         try
         {
             // The offline voice, or none: each point is shown for as long as it takes to say, or to read.
-            var silent = k.Settings.Flag("voice.silent") || k.Settings.Flag("mute"); if (from.Card < 0) k.Explainer.Point(from.Tab, -1);
+            var silent = k.ProfileName=="Silent" || k.Settings.Flag("voice.silent") || k.Settings.Flag("mute"); if (from.Card < 0) k.Explainer.Point(from.Tab, -1);
             for ((int, int)? at = from.Card < 0 ? k.Explainer.Next(from) : from; at is { } p && !c.IsCancellationRequested; at = k.Explainer.Next(p))
             {
                 if (k.Explainer.Card(p) is not { } card) break; k.Explainer.Point(p.Item1, p.Item2); var text = card.Label.Length > 0 ? $"{card.Label}: {card.Text}." : card.Text;
@@ -308,7 +309,7 @@ public sealed class Conversation : IVoice, IDisposable
     /// <summary>Says text with the best voice available here, starting on the first sentence.</summary>
     async Task Answer(string text, string lang, Stopwatch? since)
     {
-        if (k.Settings.Flag("voice.silent") || k.Settings.Flag("mute")) return;
+        if (k.ProfileName=="Silent" || k.Settings.Flag("voice.silent") || k.Settings.Flag("mute")) return;
         await _mouth.WaitAsync(); var c = _say = new(); var started = false; if (State is Talk.Off or Talk.Waiting) _open = false; if (since != null && State == Talk.Listening) Set(Talk.Thinking);
         try
         {
@@ -334,15 +335,17 @@ public sealed class Conversation : IVoice, IDisposable
 
     public async Task Say(string text, string lang, CancellationToken c = default)
     {
-        if (k.Settings.Flag("voice.silent") || k.Settings.Flag("mute")) return; // nothing to hear, so nothing to make
+        if (k.ProfileName=="Silent" || k.Settings.Flag("voice.silent") || k.Settings.Flag("mute")) return; // nothing to hear, so nothing to make
         if (_live?.Open == true) { Set(Talk.Speaking); await _live.Tell($"[From TITAN's own system, not from the owner. Say this to the owner now, naturally, keeping every fact: {text}]"); return; }
         using var r = c.Register(Hush); await Answer(text, lang, null);
     }
 
     // ------------------------------------------------------------ Gemini Live
 
+    public void LocalOnly(){_live?.Close();_live=null;}
     async Task Live()
     {
+        if(!Cloud)return;
         foreach (var model in new[] { k.Settings.Get("voice.model", "gemini-4-live"), k.Settings.Get("voice.model2", "gemini-live-1") })
         {
             var l = new LiveSession(k.Secrets, k.Settings, k.Usage, model, _thread, _endpoint); _run = new(); string? ask = null; var tools = Tools.For(k, k.Assistant, "spoken request", "en", _run, (id, s) => ask = id, s => k.Show(s));
@@ -390,6 +393,7 @@ public sealed class Conversation : IVoice, IDisposable
     void Spoken(string heard, string said)
     {
         if (heard.Trim().Length == 0) return; k.Db.Exec("INSERT INTO turns(at,who,text,lang,session) VALUES($now,'owner',$heard,'','voice'),($now,'titan',$said,'','voice')", new { now = k.Clock.Now, heard = heard.Trim(), said = said.Trim() });
+        if(Kernel.StopNow(heard)){k.Assistant.Interrupt();k.Guardian.EmergencyStop("spoken stop");Rest();return;}
         var i = Router.Read(heard.Trim()); if (i?.Name is "stop") { k.Assistant.Interrupt(); Rest(); } else if (i?.Name is "rest") { Hush(); Rest(); } else if (_yes == null && i?.Name is ("approve" or "decline") && k.Guardian.Pending().Count > 0) _ = k.Assistant.Ask(heard.Trim(), "voice", false);
     }
 

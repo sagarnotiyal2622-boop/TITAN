@@ -21,19 +21,27 @@ public static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Info("FATAL " + e.ExceptionObject); TaskScheduler.UnobservedTaskException += (_, e) => { Log.Error("background", e.Exception); e.SetObserved(); };
         // Only the owner's own TITAN may touch the PC's power. A trial copy runs on borrowed data or another pipe.
         Titan.Hands.HandsService.InputArmed = true; Titan.Hands.HandsService.PowerArmed = Environment.GetEnvironmentVariable("TITAN_DATA") == null && Environment.GetEnvironmentVariable("TITAN_PIPE") == null;
-        try { var k = new Kernel(Paths.Data); if(k.Settings.Flag("mind.compact") && k.Settings.Get("mind.prefer")=="local") k.Local.Warm(); if (Environment.GetEnvironmentVariable("TITAN_NO_VOICE") == null) { var v = new Voice.Conversation(k); k.Voice = v; v.Arm(); } using var host = new Host(k); await host.Run(); return 0; } catch (Exception e) { Log.Error("start", e); return 1; }
+        try { var recovered=Recovery.Begin(); var k = new Kernel(Paths.Data); if(recovered)k.Events.Publish("settings.recovered",new {}); if(k.Settings.Flag("mind.compact") && k.Settings.Get("mind.prefer")=="local") k.Local.Warm(); if (Environment.GetEnvironmentVariable("TITAN_NO_VOICE") == null) { var v = new Voice.Conversation(k); k.Voice = v; v.Arm(); } using var host = new Host(k); await host.Run(); return 0; } catch (Exception e) { Log.Error("start", e); return 1; }
     }
 }
 
 /// <summary>Answers the overlay and the tools, and runs the quiet background loops.</summary>
-public sealed class Host : IDisposable
+public sealed partial class Host : IDisposable
 {
+    bool checkedIn; int checkIndex; DateTimeOffset nextCheck;
     readonly Kernel k; readonly TaskCompletionSource _quit = new(); readonly CancellationTokenSource _stop = new(); Hotkeys? _keys; bool _hidden, _greeted; DateTimeOffset _left;
     public Kernel Kernel => k;
 
     public Host(Kernel kernel)
     {
-        k = kernel; k.Local.Suspend(null);
+        k = kernel; RegisterSystem(); k.Local.Suspend(null);
+        k.On("memory.export",_=>Task.FromResult<object?>(k.Memory.Export()));
+        k.On("turns.clear",_=>{ k.Db.Exec("DELETE FROM turns");return Done;});
+        k.On("agenda.update",a=>Task.FromResult<object?>(k.Agenda.Parse(a.Str("command")??"")??new Reply("Use schedule daily 18:00 Study",Ok:false)));
+        k.On("agenda",_=>Task.FromResult<object?>(k.Agenda.All()));
+        k.On("backup.list",_=>Task.FromResult<object?>(Recovery.Files().Select(Path.GetFileName).ToArray()));
+        k.On("backup.restore",a=>{var name=a.Str("name")!;if(!Recovery.Files().Any(x=>Path.GetFileName(x)==name))throw new InvalidOperationException("Backup not found.");
+            Emergency("Restore");Recovery.Restore(k.Db,name);k.Local.Reload();if(k.Voice is Voice.Conversation v)v.LocalOnly();return Done;});
         k.On("hello", Hello); k.On("awake", _ => { Greet(); return Done; });
         k.On("ask", async a => await k.Assistant.Ask(a.Str("text") ?? throw new ArgumentException("Say what you need."), a.Str("via") ?? "typed", a.Bool("speak") != false));
         k.On("listen", async _ => { if (k.Voice == null) { k.Show(new("notice", [new Notice("Voice isn't running. Type with Ctrl+Alt+Space, or Ctrl+Alt+I if that one is taken.", "quiet")], null, 5)); return null; } await k.Voice.Listen(); return null; });
@@ -60,7 +68,7 @@ public sealed class Host : IDisposable
         k.On("conversation.history", a => Task.FromResult<object?>(k.Db.Query<object>(
             "SELECT at,who,text,session FROM turns WHERE session IN ('voice','typed','cli') AND length(trim(text))>0 ORDER BY id DESC LIMIT 100",
             null, r => new { at = r.TimeN("at"), who = r.Str("who"), text = r.Str("text"), source = r.Str("session") })));
-        k.On("settings.set", a => { var n = a.Str("key")!; k.Settings.Set(n, a.Str("value") ?? "", Origin.Owner); if (n == "eye") k.Pipe.Broadcast("eye", new { kind = a.Str("value") }); if (n.StartsWith("volume") || n == "mute") k.Pipe.Broadcast("volume", Volume()); k.Events.Publish("settings.changed", new { key = n }, Origin.Owner, "settings"); return Done; });
+        k.On("settings.set", a => { var n = a.Str("key")!; k.Settings.Set(n, a.Str("value") ?? "", Origin.Owner); if(n=="offline.strict" && k.Settings.Flag(n) && k.Voice is Voice.Conversation local) local.LocalOnly(); if (n == "eye") k.Pipe.Broadcast("eye", new { kind = a.Str("value") }); if (n.StartsWith("volume") || n == "mute") k.Pipe.Broadcast("volume", Volume()); k.Events.Publish("settings.changed", new { key = n }, Origin.Owner, "settings"); return Done; });
         k.On("status", _ => Task.FromResult<object?>(Status())); k.On("history", a => Task.FromResult<object?>(k.Guardian.History((int)(a.Num("limit") ?? 60)))); k.On("events", a => Task.FromResult<object?>(k.Events.Recent(a.Str("prefix") ?? "", (int)(a.Num("limit") ?? 50))));
         k.On("grants", _ => Task.FromResult<object?>(k.Guardian.Grants())); k.On("grants.set", a => { k.Guardian.SetGrant(a.Str("capability")!, a.Str("scope") ?? "*", a.Str("mode")!, Origin.Owner, a.Num("hours") is { } h ? TimeSpan.FromHours(h) : null); return Done; });
         k.On("capabilities", _ => Task.FromResult<object?>(Capabilities.All.Values)); k.On("usage", _ => Task.FromResult<object?>(k.Usage.Month()));
@@ -126,28 +134,44 @@ public sealed class Host : IDisposable
         var p = k.Plan(); var b = k.Briefer.Start(p, k.Issues(p), null, null); k.Show(b.Scene); k.Attention.Said(today); if (k.Voice != null) _ = k.Voice.Say(b.Spoken, "en");
     }
 
-    public void Emergency(string how) { k.Guardian.EmergencyStop(how); k.Assistant.Interrupt(); k.Pipe.Broadcast("clear"); k.Pipe.Broadcast("pointer.clear", new { now = true }); k.Pipe.Broadcast("sound", new { name = "dismiss" }); k.Show(new("notice", [new Notice("Everything is stopped. Say or type “resume” when you want me back.", "warn")], null, 12)); }
+    void QuickKey(string command){_=Task.Run(async()=>{try{Shown(await k.Assistant.Ask(command,"typed",false));}catch(Exception){k.Show(new("notice",[new Notice("Quick action unavailable.")],null,6));}});}
+    public void Emergency(string how) { k.Assistant.Interrupt(); k.Guardian.EmergencyStop(how); k.Pipe.Broadcast("clear"); k.Pipe.Broadcast("pointer.clear", new { now = true }); k.Pipe.Broadcast("sound", new { name = "dismiss" }); k.Show(new("notice", [new Notice("Everything is stopped. Say or type “resume” when you want me back.", "warn")], null, 12)); }
 
     public async Task Run(CancellationToken outside = default)
     {
-        using var all = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, outside); k.Pipe.Start(); if (Environment.GetEnvironmentVariable("TITAN_NO_KEYS") == null) _keys = new Hotkeys((0x23, () => Emergency("Ctrl+Alt+End"))); Log.Info($"core ready, pid {Environment.ProcessId}, keys {_keys?.Ready}");
+        using var all = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, outside); k.Pipe.Start(); if (Environment.GetEnvironmentVariable("TITAN_NO_KEYS") == null) _keys = new Hotkeys((0x23, () => Emergency("Ctrl+Alt+End")),(0x53,()=>QuickKey("screen dekho")),(0x43,()=>QuickKey("explain clipboard"))); Log.Info($"core ready, pid {Environment.ProcessId}, keys {_keys?.Ready}");
+        _ = Every(TimeSpan.FromSeconds(1), k.Agenda.Due, all.Token);
         _ = Every(TimeSpan.FromSeconds(4), Watch, all.Token); _ = Every(TimeSpan.FromSeconds(45), Think, all.Token); _ = Every(TimeSpan.FromHours(6), Care, all.Token); _ = Every(TimeSpan.FromSeconds(1), k.Reminders.Due, all.Token);
         _ = Every(TimeSpan.FromSeconds(60), () => k.Guardian.Halted || k.Attention.Mode(k.Presence).Mode is Quiet.Gaming or Quiet.Recording ? Task.CompletedTask : k.Connectors!.SyncAll(false, all.Token), all.Token);
-        using var r = outside.Register(() => _quit.TrySetResult()); await _quit.Task; _stop.Cancel(); Log.Info("core stopped");
+        _=Task.Run(async ()=>{try{await Task.Delay(12000,all.Token);if(!all.IsCancellationRequested)Recovery.Healthy(k);}catch(OperationCanceledException){}catch(Exception ex){Log.Error("snapshot",ex);}});
+        using var r = outside.Register(() => _quit.TrySetResult()); await _quit.Task; _stop.Cancel(); File.Delete(Paths.In("starting.flag")); Log.Info("core stopped");
     }
 
-    static async Task Every(TimeSpan t, Func<Task> f, CancellationToken c) { try { while (!c.IsCancellationRequested) { try { await f(); } catch (Exception e) when (e is not OperationCanceledException) { Log.Error("loop", e); } await Task.Delay(t, c); } } catch (OperationCanceledException) { } }
+    static async Task Every(TimeSpan t, Func<Task> f, CancellationToken c) { try { while (!c.IsCancellationRequested) { try { await f(); } catch (OperationCanceledException) when (!c.IsCancellationRequested) { } catch (Exception e) when (e is not OperationCanceledException) { Log.Error("loop", e); } await Task.Delay(t, c); } } catch (OperationCanceledException) { } }
 
     string[] _words = []; DateTimeOffset _wordsAt;
     /// <summary>Notices the situation. Titles stay in memory and are not stored.</summary>
-    Task Watch()
+    async Task Watch()
     {
         var now = k.Clock.Now; if (now - _wordsAt > TimeSpan.FromMinutes(5)) { _words = k.ProjectWords(); _wordsAt = now; }
         var p = k.Presence = k.Eyes.Look(_words, now); var mode = k.Attention.Mode(p).Mode; if (p.IdleSeconds > 600) _left = now;
+        if(p.IdleSeconds<45)checkedIn=false;
+        if(!k.Low && k.ProfileName!="Silent" && k.Settings.Flag("friend.idle") && !checkedIn && p.IdleSeconds is >=300 and <600 && mode==Quiet.None && !k.Guardian.Halted && now>nextCheck && now>k.TalkingUntil){
+            checkedIn=true;nextCheck=now.AddMinutes(30);
+            string[] greetings=k.Settings.Get("friend.mood") switch{
+                "low"=>["सर, मन भारी है तो मैं सुन रहा हूँ।","सर, थोड़ी बात करना चाहेंगे?","आप आराम से बताइए सर।"],
+                "happy"=>["सर, आज क्या अच्छा हुआ?","आज की सबसे अच्छी बात क्या रही सर?","सर, क्या नया चल रहा है?"],
+                "tired"=>["सर, थोड़ा आराम कर लें?","सर, पानी पीने का ब्रेक लें?","सर, दो मिनट आँखों को आराम दें?"],
+                _=>["सर, सब ठीक है?","सर, थोड़ी देर बात करें?","सर, आज का दिन कैसा रहा?"]};
+            string[] offers=["कोई कहानी सुनें?","अगला काम देख लें?","या कुछ देर शांति रखें?","क्या मैं कुछ मदद करूँ?"];
+            var j=checkIndex++;
+            await k.Offer("idle.friend",Severity.Info,greetings[j%3]+" "+offers[j%4],null);
+        }
         var heavy = mode is Quiet.Gaming or Quiet.Recording ? k.Attention.Mode(p).Why ?? "you asked for quiet" : p.RenderingNow && k.Settings.Flag("yield.render") ? "a render is running" : null;
+        Performance(p,ref heavy);
         if (heavy != k.Local.Suspended) { k.Local.Suspend(heavy); k.Events.Publish("model.yielded", new { on = heavy != null, why = heavy }); }
         var hide = mode is Quiet.Recording or Quiet.Privacy; if (hide != _hidden) { _hidden = hide; k.Pipe.Broadcast("hide", new { on = hide }); }
-        k.Local.Trim(TimeSpan.FromMinutes(Profile.Release(k.Settings))); return Task.CompletedTask;
+        k.Local.Trim(TimeSpan.FromMinutes(Profile.Release(k.Settings)));
     }
 
     /// <summary>Once in a while: is anything going wrong, is it time for something, is the owner drifting?</summary>
@@ -179,8 +203,7 @@ public sealed class Host : IDisposable
     /// <summary>Housekeeping: a restorable daily backup and a bounded log.</summary>
     Task Care()
     {
-        var dir = Paths.In("backups"); Directory.CreateDirectory(dir); var f = Path.Combine(dir, $"titan-{k.Clock.Now.LocalDateTime:yyyy-MM-dd}.db"); if (!File.Exists(f)) k.Db.BackupTo(f);
-        foreach (var old in new DirectoryInfo(dir).GetFiles("titan-*.db").OrderByDescending(x => x.Name).Skip(7)) old.Delete(); k.Events.Prune(TimeSpan.FromDays(14), TimeSpan.FromDays(90)); return Task.CompletedTask;
+        Recovery.Daily(k); k.Events.Prune(TimeSpan.FromDays(14), TimeSpan.FromDays(90)); return Task.CompletedTask;
     }
 
     public void Dispose() { _stop.Cancel(); _keys?.Dispose(); (k.Voice as IDisposable)?.Dispose(); k.Dispose(); }

@@ -156,7 +156,7 @@ public sealed partial class HandsService(IPointer? pointer = null)
         {
             var h = window != 0 ? window : Win.GetForegroundWindow(); Guard(h); IUIAutomationElement? el = null; var search = false;
             if (window != 0 && !await Desk.Focus(h, c)) return new(false, "I couldn't bring that window to the front.");
-            if (field != null) { var (t, _) = await Find(field, h, true, false, c); if (t?.Element == null && await Task.Run(() => Scan(h, "", true, out _, true), c) is { Count: 1 } only) t = only[0]; if (t?.Element == null) return new(false, $"I can't see a field called “{field}”."); if (pointer != null) await Task.Delay(pointer.Move(t.Cx, t.Cy) + 40, c); t.Element!.SetFocus(); await Task.Delay(80, c); search = Regex.IsMatch(t.Name, @"search|find|खोज|ढूँढ", RegexOptions.IgnoreCase); }
+            if (field != null) { var (t, _) = await Find(field, h, true, false, c); if (t?.Element == null && await Task.Run(() => Scan(h, "", true, out _, true), c) is { Count: 1 } only) t = only[0]; if (t?.Element == null) return new(false, $"I can't see a field called “{field}”."); if (pointer != null) { pointer.Mark("box",t,field); await Task.Delay(pointer.Move(t.Cx, t.Cy) + 40, c); } c.ThrowIfCancellationRequested(); t.Element!.SetFocus(); await Task.Delay(80, c); search = Regex.IsMatch(t.Name, @"search|find|खोज|ढूँढ", RegexOptions.IgnoreCase); }
             try { el = Uia.Auto.GetFocusedElement(); } catch (COMException) { }
             if (el == null) return new(false, "Nothing is ready to receive text.");
             if (el.CurrentIsPassword != 0) return new(false, "That's a password field. Please type it yourself.");
@@ -247,15 +247,17 @@ public sealed partial class HandsService(IPointer? pointer = null)
     static readonly Dictionary<string, string> Nick = new() { ["vs code"] = "visual studio code", ["vscode"] = "visual studio code", ["code"] = "visual studio code", ["chrome"] = "google chrome", ["edge"] = "microsoft edge", ["obs"] = "obs studio", ["calc"] = "calculator", ["explorer"] = "file explorer", ["files"] = "file explorer", ["terminal"] = "terminal", ["premiere"] = "adobe premiere pro", ["photoshop"] = "adobe photoshop", ["क्रोम"] = "google chrome", ["फाइलें"] = "file explorer" };
     static List<(string Name, string Id)>? _apps; static DateTime _read;
 
-    public static List<(string Name, string Id)> Apps()
+    static readonly object AppGate = new();
+    public static List<(string Name, string Id)> Apps(){lock(AppGate)return ReadApps();}
+    static List<(string Name, string Id)> ReadApps()
     {
         if (_apps != null && DateTime.Now - _read < TimeSpan.FromMinutes(10)) return _apps;
         var list = new List<(string, string)>();
         var t = new Thread(() =>
         {
-            dynamic sh = Activator.CreateInstance(System.Type.GetTypeFromProgID("Shell.Application")!)!;
-            foreach (dynamic i in sh.NameSpace("shell:AppsFolder").Items()) list.Add(((string)i.Name, (string)i.Path));
-        }); t.SetApartmentState(ApartmentState.STA); t.Start(); t.Join(8000); _read = DateTime.Now; return _apps = list;
+            try { dynamic sh = Activator.CreateInstance(System.Type.GetTypeFromProgID("Shell.Application")!)!;
+            foreach (dynamic i in sh.NameSpace("shell:AppsFolder").Items()) list.Add(((string)i.Name, (string)i.Path)); } catch(Exception ex) when(ex is System.Runtime.InteropServices.COMException or System.Runtime.InteropServices.InvalidComObjectException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or UnauthorizedAccessException) { list.Clear(); }
+        }) { IsBackground=true }; t.SetApartmentState(ApartmentState.STA); t.Start(); if(!t.Join(8000)||list.Count==0)return _apps??[]; _read = DateTime.Now; return _apps = list;
     }
 
     public async Task<Outcome> Open(string app, CancellationToken c = default)

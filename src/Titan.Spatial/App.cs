@@ -30,7 +30,7 @@ public sealed partial class App : IDisposable
     // ---- everything below belongs to the render thread ----
     Engine _e = null!; Words _t = null!; Score _s = null!; Oculus _eye = null!;
     readonly List<Panel> _panels = []; readonly Dictionary<string, Vector2> _kept = []; readonly List<double> _frames = [];
-    bool _still, _hidden, _mic, _wakeOn, _online, _greeted, _levelDemo, _preview; double _now, _demoAt, _speakTill, _exitAt, _askBy; int _demoSteps;
+    bool _lowPower,_quietProfile; bool _still, _hidden, _mic, _wakeOn, _online, _greeted, _levelDemo, _preview; double _now, _demoAt, _speakTill, _exitAt, _askBy; int _demoSteps;
     string _heard = "", _said = "", _step = ""; float _capAge, _capTill, _levelTo, _histT; Spring _cap = new(0, 9, 1), _micDot = new(0, 9, 1);
     Scene? _waiting; (float, float, float, float)[] _rects = []; string[] _rectIds = [];
 
@@ -82,7 +82,7 @@ public sealed partial class App : IDisposable
         try
         {
             var r = await _core.Call("hello", new { role = "shell", pid = Environment.ProcessId, first = false, windows = new[] { (long)_canvas.Handle } }); var set = await _core.Call("settings");
-            Draw(() => { if (r.Bool("mute") == true) _s.Muted = true; if (r.Bool("still") == true) { _still = _eye.Still = true; foreach (var panel in _panels) panel.Still = true; } _wakeOn = Flag(set, "voice.wake"); _mic = r.Bool("mic") == true; _e.GoldTheme = r.Str("eye") == "gold"; if (r.Bool("titanMode") == true && !_held) { _held = true; _heldAt = _now - 60; _eye.Deepen(null); Home(); } _told = -2; TellPanels(); _ = Links(); Log.Info($"core connected, wake word {(_wakeOn ? "on" : "off")}"); });
+            Draw(() => { if (r.Bool("mute") == true) _s.Muted = true; if (r.Bool("still") == true) { _still = _eye.Still = true; foreach (var panel in _panels) panel.Still = true; } _wakeOn = Flag(set, "voice.wake"); _mic = r.Bool("mic") == true; _eye.Frost=r.Str("eye")=="frost"; _e.GoldTheme = r.Str("eye") == "gold"; if (r.Bool("titanMode") == true && !_held) { _held = true; _heldAt = _now - 60; _eye.Deepen(null); Home(); } _told = -2; TellPanels(); _ = Links(); Log.Info($"core connected, wake word {(_wakeOn ? "on" : "off")}"); });
         }
         catch (Exception e) { Log.Error("hello", e); }
     }
@@ -148,6 +148,7 @@ public sealed partial class App : IDisposable
             var dt = slept ? .010f : (float)Math.Min(gap, .05); _now += slept ? gap : dt; // timers follow real time across a rest; motion does not jump
             var moving = Step(dt);
             TrackCore();
+            if (_lowPower) _wake.WaitOne(90);
             if (_hidden) { _e.Begin(); _e.End(1); slept = true; _wake.WaitOne(1000); continue; }
             Picture(); _e.End(1);
             // Nothing is redrawn while nothing changes; the last picture simply stays.

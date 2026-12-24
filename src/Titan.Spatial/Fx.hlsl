@@ -132,10 +132,11 @@ float4 ps_storm(I i) : SV_Target
     float2 uv=i.t*2-1;
     float time=a.x, gain=a.z, reveal=smoothstep(.05,.8,a.y);
     float aa=max(.0018,.78/b.x);
-    float3 fire=lerp(float3(1,.085,.027),float3(1,.53,.053),mood.z);
+    bool glacier=b.w<0;
+    float3 fire=glacier?float3(.07,.84,1):lerp(float3(1,.085,.027),float3(1,.53,.053),mood.z);
     float2 p=uv/(.68+.32*reveal);
     p.x-=b.y*.08;
-    p.y-=b.z*.05 + b.w*.009*sin(time*2.1);
+    p.y-=b.z*.05 + (glacier?(b.w < -1.5 ? 0 : 1):b.w)*.009*sin(time*2.1);
     float side=sign(p.x);
     p.x=abs(p.x);
     float jaw=.045*saturate(a.w)+gain*.063;
@@ -164,6 +165,16 @@ float4 ps_storm(I i) : SV_Target
     PLATE(.045,.81,.32,.45,.66,.77,night)
     PLATE(.05,.8,.29,.53,.31,.65,fire*.65)
     PLATE(.14,.78,.3,.65,.58,.76,steel*.84)
+    if(glacier){
+        float surge=.6+.4*sin(time*2.8);
+        PLATE(.02,-.46,.18,-.96,.28,-.35,fire*(.42+.3*surge))
+        PLATE(.18,-.96,.44,-.66,.28,-.35,pale*.74)
+        PLATE(.41,-.39,.74,-.84,.64,-.18,fire*.56)
+        PLATE(.74,-.84,.84,-.28,.64,-.18,steel*1.7)
+        PLATE(.56,.33,.96,.15,.82,.56,fire*.53)
+        PLATE(.56,.33,.82,.56,.7,.58,pale*.67)
+        rgb+=fire*pow(saturate(1-abs(y+.74+vapor*.15)*6),3)*heat;
+    }
     // Fluted crest, split crown and blades along the temples.
     PLATE(-.01,-.59,.41,-.28,-.01,.45,night)
     PLATE(-.01,.39,.34,.25,.41,-.29,night)

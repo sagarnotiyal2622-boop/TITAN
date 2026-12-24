@@ -2,11 +2,17 @@
 
 Maintained by [@sagarnotiyal2622-boop](https://github.com/sagarnotiyal2622-boop)
 
-[![Download TITAN for Windows](docs/download.svg)](https://github.com/sagarnotiyal2622-boop/TITAN/releases/download/v1.0.1/TITAN.exe)
+[![Download TITAN for Windows](docs/download.svg)](https://github.com/sagarnotiyal2622-boop/TITAN/releases/latest/download/TITAN.exe)
 
 [Release notes and SHA-256](https://github.com/sagarnotiyal2622-boop/TITAN/releases/latest) · [Source ZIP](https://github.com/sagarnotiyal2622-boop/TITAN/archive/refs/heads/main.zip) · [हिंदी कमांड गाइड](docs/TITAN-HI.md)
 
 A transparent Windows assistant for voice and keyboard. TITAN helps plan your day, remember details, open files and apps, explain a subject with visual cards and operate controls in other windows with your permission.
+
+## New in 1.1.0
+
+[हिंदी गाइड](docs/SYSTEM-HI.md) · [Windows installer](https://github.com/sagarnotiyal2622-boop/TITAN/releases/latest/download/TITAN-Setup.exe)
+
+Settings → System includes performance profiles, resource alerts and daily backups. Use Ctrl+Alt+S for window help, Ctrl+Alt+C for local clipboard help and Ctrl+Alt+End for emergency stop. Local explanations require a compatible local model. Online vision requires explicit approval and a compatible provider. Each user should set up their own account and keys.
 
 ## Start
 
