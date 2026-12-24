@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Titan.Hands</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Interop.UIAutomationClient" Version="10.*" />
+    <ProjectReference Include="..\Titan.Core\Titan.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>TitanSettings</AssemblyName>
+    <ApplicationIcon>..\..\assets\titan.ico</ApplicationIcon>
+    <RootNamespace>Titan.Control</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>..\Titan.Shell\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\fonts\Anek.ttf" Link="Anek.ttf" />
+    <PackageReference Include="QRCoder" Version="1.*" />
+    <ProjectReference Include="..\Titan.Core\Titan.Core.csproj" />
+  </ItemGroup>
+</Project>

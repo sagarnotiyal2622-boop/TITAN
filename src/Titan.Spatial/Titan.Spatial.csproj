@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>TitanSpatial</AssemblyName>
+    <ApplicationIcon>..\..\assets\titan.ico</ApplicationIcon>
+    <RootNamespace>Titan.Spatial</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Vortice.Direct3D11" Version="3.*" />
+    <PackageReference Include="Vortice.Direct2D1" Version="3.*" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.*" />
+    <PackageReference Include="Vortice.XAudio2" Version="3.*" />
+    <EmbeddedResource Include="..\Titan.Core\Energy.hlsl" LogicalName="Energy.hlsl" />
+    <EmbeddedResource Include="Fx.hlsl" LogicalName="Fx.hlsl" />
+    <Compile Include="..\Titan.Shell\Interop\Native.cs" Link="Shared\Native.cs" />
+    <Compile Include="..\Titan.Shell\Render\Gpu.cs" Link="Shared\Gpu.cs" />
+    <Compile Include="..\Titan.Shell\Render\OverlayWindow.cs" Link="Shared\OverlayWindow.cs" />
+    <ProjectReference Include="..\Titan.Core\Titan.Core.csproj" />
+  </ItemGroup>
+</Project>

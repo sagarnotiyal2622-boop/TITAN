@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Titan.Live</RootNamespace>
+    <ApplicationManifest>..\..\src\Titan.Shell\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Titan.Hands\Titan.Hands.csproj" />
+  </ItemGroup>
+</Project>

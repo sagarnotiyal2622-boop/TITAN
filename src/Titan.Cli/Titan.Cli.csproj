@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>titan-cli</AssemblyName><RootNamespace>Titan.Cli</RootNamespace></PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\Titan.Core\Titan.Core.csproj" /></ItemGroup>
+</Project>

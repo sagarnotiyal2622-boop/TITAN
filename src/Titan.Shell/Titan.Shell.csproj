@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Titan</AssemblyName>
+    <ApplicationIcon>..\..\assets\titan.ico</ApplicationIcon>
+    <RootNamespace>Titan.Shell</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Vortice.Direct3D11" Version="3.*" />
+    <PackageReference Include="Vortice.Direct2D1" Version="3.*" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.*" />
+    <PackageReference Include="Vortice.XAudio2" Version="3.*" />
+    <EmbeddedResource Include="..\Titan.Core\Energy.hlsl" LogicalName="Energy.hlsl" />
+    <EmbeddedResource Include="Render\Aperture.hlsl" LogicalName="Aperture.hlsl" />
+    <ProjectReference Include="..\Titan.Core\Titan.Core.csproj" />
+  </ItemGroup>
+</Project>
