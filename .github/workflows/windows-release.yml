@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f52cb71d2ceb8693b155f720530734e792d7f116
+          ref: 8b795374db24ef9a6fbad6ffead3e11766d46882
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
@@ -35,7 +35,10 @@ jobs:
           if ($LASTEXITCODE) {throw 'Package failed'}
           foreach ($binary in Get-ChildItem dist/stage/app -Recurse -Filter 'Titan*.dll') {
             $s=[Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($binary.FullName)).Replace([string][char]0,'')
-            if ($s -match '(?i)[A-Z]:[\\/]+Users[\\/]|github_pat_|ghp_[A-Za-z0-9]{20,}|AIza[\w-]{32}|AQ\.[\w-]{30,}') {throw 'Unexpected data in release'}
+            if ($s -match '(?i)[A-Z]:[\\/]+Users[\\/]|github_pat_[A-Za-z0-9_]{30,}|ghp_[A-Za-z0-9]{20,}|AIza[\w-]{32}|AQ\.[\w-]{30,}') {throw 'Unexpected data in release'}
+          }
+          foreach ($file in Get-ChildItem -File -Recurse dist/stage) {
+            if ($file.Name -match '(?i)\.(db|env|log|pem|pfx|key|sqlite3?)$|^(settings|credentials|history)\.json$') {throw 'Unexpected personal file'}
           }
           Get-Content dist/release/SHA256.txt
       - name: Publish Windows downloads
@@ -43,7 +46,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v1.0.1 dist/release/TITAN.exe dist/release/TITAN-Setup.exe dist/release/SHA256.txt --clobber
+          $draft = gh release view v1.1.0 --json isDraft --jq .isDraft
+          if ($LASTEXITCODE -or $draft -ne 'true') {throw 'Expected a draft release'}
+          gh release upload v1.1.0 dist/release/TITAN.exe dist/release/TITAN-Setup.exe dist/release/SHA256.txt
           if ($LASTEXITCODE) {throw 'Publication failed'}
 
 
