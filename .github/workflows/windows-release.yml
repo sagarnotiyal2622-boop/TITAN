@@ -24,8 +24,10 @@ jobs:
             curl.exe -fsSL --retry 4 --retry-delay 4 $url -o $out
             if ($LASTEXITCODE -or (Get-FileHash $out).Hash -ne $hash) { throw "Invalid download $out" }
           }
-          Get-VerifiedFile 'https://github.com/sagarnotiyal2622-boop/TITAN/releases/download/v1.0.1/VoiceRuntime.zip' 'voice.zip' 'F253AE7D348E9D1BEDCB0AC8389CB8EA8DE57BB745FCB29449B1829F07144A54'
-          Expand-Archive voice.zip -DestinationPath models
+          bash scripts/get-models.sh small
+          if ($LASTEXITCODE) {throw 'Voice models failed'}
+          Get-VerifiedFile 'https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip' voice.zip ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b
+          Expand-Archive voice.zip -DestinationPath models/bin/whisper
           New-Item models/asr -ItemType Directory -Force | Out-Null
           Get-VerifiedFile 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin' 'models/asr/ggml-small-q5_1.bin' 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb'
           if (!(Test-Path 'models/bin/whisper/Release/whisper-server.exe')) {throw 'Voice runtime not found'}
@@ -43,4 +45,5 @@ jobs:
         run: |
           gh release upload v1.0.1 dist/release/TITAN.exe dist/release/TITAN-Setup.exe dist/release/SHA256.txt --clobber
           if ($LASTEXITCODE) {throw 'Publication failed'}
+
 
